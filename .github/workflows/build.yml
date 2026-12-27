@@ -1,0 +1,37 @@
+name: Build HK VPN APK
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Get OpenVPN source
+        run: |
+          git clone https://github.com/schwabe/ics-openvpn.git
+          cd ics-openvpn
+          git checkout 660901c
+          git submodule update --init --recursive
+      - name: Add HK VPN files
+        run: |
+          cd ics-openvpn
+          unzip -o ../hkvpn.zip
+          git apply --ignore-whitespace yv.patch
+      - name: Android tools
+        run: |
+          SDK=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          yes | $SDK --licenses > /dev/null || true
+          $SDK "ndk;29.0.14206865" "cmake;3.22.1"
+      - name: Build APK
+        run: |
+          cd ics-openvpn
+          chmod +x gradlew
+          ./gradlew :main:assembleYourvpnOvpn2Debug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HK-VPN-APK
+          path: ics-openvpn/main/build/outputs/apk/yourvpnOvpn2/debug/*.apk
